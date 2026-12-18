@@ -1,6 +1,8 @@
 package com.clinic.web;
 
+import com.clinic.service.AppointmentService;
 import com.clinic.service.PatientService;
+import com.clinic.web.dto.AppointmentDto;
 import com.clinic.web.dto.PatientDto;
 import com.clinic.web.dto.PatientRequest;
 import jakarta.validation.Valid;
@@ -24,9 +26,11 @@ import java.util.List;
 public class PatientController {
 
     private final PatientService service;
+    private final AppointmentService appointmentService;
 
-    public PatientController(PatientService service) {
+    public PatientController(PatientService service, AppointmentService appointmentService) {
         this.service = service;
+        this.appointmentService = appointmentService;
     }
 
     @GetMapping
@@ -37,6 +41,11 @@ public class PatientController {
     @GetMapping("/{id}")
     public PatientDto findById(@PathVariable Long id) {
         return service.findById(id);
+    }
+
+    @GetMapping("/{id}/appointments")
+    public List<AppointmentDto> findAppointments(@PathVariable Long id) {
+        return appointmentService.findByPatient(id);
     }
 
     @PostMapping
