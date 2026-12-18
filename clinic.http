@@ -1,0 +1,162 @@
+### Clinic API - every endpoint + one case per error
+### (works with IntelliJ HTTP Client / VS Code REST Client; dates must stay in the future)
+@host = http://localhost:8080
+
+############ DOCTORS ############
+
+### list all
+GET {{host}}/api/doctors
+
+### get by id
+GET {{host}}/api/doctors/1
+
+### create -> 201
+POST {{host}}/api/doctors
+Content-Type: application/json
+
+{ "name": "Dr. Sara Adel", "specialty": "Pediatrics", "room": "C01" }
+
+### update
+PUT {{host}}/api/doctors/1
+Content-Type: application/json
+
+{ "name": "Dr. Hany Fathy", "specialty": "Cardiology", "room": "A13" }
+
+### delete a doctor with no appointments -> 204 (use the id from the create above)
+DELETE {{host}}/api/doctors/3
+
+### ERROR 404: doctor not found
+GET {{host}}/api/doctors/999
+
+### ERROR 400: missing name/specialty
+POST {{host}}/api/doctors
+Content-Type: application/json
+
+{ "name": "", "room": "A1" }
+
+### ERROR 409: doctor still has appointments
+DELETE {{host}}/api/doctors/1
+
+############ PATIENTS ############
+
+### list all
+GET {{host}}/api/patients
+
+### get by id (response includes the calculated age)
+GET {{host}}/api/patients/1
+
+### create -> 201
+POST {{host}}/api/patients
+Content-Type: application/json
+
+{ "name": "Omar Khaled", "phone": "01255566677", "birthDate": "1995-02-10" }
+
+### update
+PUT {{host}}/api/patients/1
+Content-Type: application/json
+
+{ "name": "Youssef Ali", "phone": "01012345678", "birthDate": "1999-04-12" }
+
+### delete a patient with no appointments -> 204 (use the id from the create above)
+DELETE {{host}}/api/patients/3
+
+### ERROR 404: patient not found
+GET {{host}}/api/patients/999
+
+### ERROR 400: bad phone + birthDate in the future
+POST {{host}}/api/patients
+Content-Type: application/json
+
+{ "name": "Test", "phone": "12345", "birthDate": "2030-01-01" }
+
+### ERROR 409: phone already used
+POST {{host}}/api/patients
+Content-Type: application/json
+
+{ "name": "Copy Cat", "phone": "01012345678", "birthDate": "2000-01-01" }
+
+### ERROR 409: patient still has appointments
+DELETE {{host}}/api/patients/1
+
+############ APPOINTMENTS ############
+
+### list all
+GET {{host}}/api/appointments
+
+### get by id
+GET {{host}}/api/appointments/1
+
+### create -> 201 (status starts as BOOKED)
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 1, "patientId": 2, "startsAt": "2027-02-01T09:00:00", "reason": "Check-up" }
+
+### update
+PUT {{host}}/api/appointments/3
+Content-Type: application/json
+
+{ "doctorId": 1, "patientId": 2, "startsAt": "2027-02-01T09:30:00", "reason": "Check-up (moved)" }
+
+### cancel -> 200 with status CANCELLED
+PUT {{host}}/api/appointments/3/cancel
+
+### done (on a BOOKED one) -> 200 with status DONE
+PUT {{host}}/api/appointments/2/done
+
+### delete -> 204
+DELETE {{host}}/api/appointments/3
+
+### nested: appointments of a doctor / of a patient
+GET {{host}}/api/doctors/1/appointments
+
+###
+GET {{host}}/api/patients/1/appointments
+
+### ERROR 404: appointment not found
+GET {{host}}/api/appointments/999
+
+### ERROR 404: doctorId does not exist
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 999, "patientId": 1, "startsAt": "2027-02-02T09:00:00", "reason": "x" }
+
+### ERROR 404: patientId does not exist
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 1, "patientId": 999, "startsAt": "2027-02-02T09:00:00", "reason": "x" }
+
+### ERROR 400: startsAt in the past + missing doctorId
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "patientId": 1, "startsAt": "2020-01-01T09:00:00" }
+
+### ERROR 409 (rule 1): doctor 1 is already busy at this time (seed appointment)
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 1, "patientId": 2, "startsAt": "2027-01-05T10:00:00", "reason": "x" }
+
+### ERROR 409 (rule 2): patient 1 is already busy at this time (seed appointment)
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 2, "patientId": 1, "startsAt": "2027-01-05T10:00:00", "reason": "x" }
+
+### ERROR 409 (rule 3): more than 8 appointments in one day for one doctor.
+### Send this request 9 times, changing the hour each time (09:00, 10:00 ... 17:00): the 9th gets 409.
+### Use different patients if you hit rule 2 first.
+POST {{host}}/api/appointments
+Content-Type: application/json
+
+{ "doctorId": 2, "patientId": 2, "startsAt": "2027-03-01T09:00:00", "reason": "load test" }
+
+### ERROR 409 (rule 4): cancel/done an appointment that is not BOOKED
+### run the cancel below twice (second time -> 409), or call done on a cancelled one
+PUT {{host}}/api/appointments/2/cancel
+
+###
+PUT {{host}}/api/appointments/2/done
